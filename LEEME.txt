@@ -1,0 +1,75 @@
+chequeo2asir.sh - Comprobación del examen práctico DHCP (Málaga CF)
+=====================================================================
+
+QUÉ HACE
+  Revisa la máquina virtual en la que se ejecuta y genera un informe con
+  una línea por requisito del enunciado: [OK], [FALLA] o [AVISO].
+  Detecta solo qué máquina es por su IP (DHCP-MALAGA1, DHCP-MALAGA2,
+  ROUTER-MALAGA o CLIENTE-MALAGA). No modifica nada.
+  Vale igual para máquinas en Proxmox y en VirtualBox.
+
+1. CÓMO METER EL SCRIPT EN LAS MÁQUINAS (al EMPEZAR el examen)
+  El profesor deja chequeo2asir.sh en una dirección web (por ejemplo, un
+  repositorio público de GitHub con el enlace "Raw", o el servidor del aula).
+
+  a) Descárgalo en ROUTER-MALAGA mientras tenga salida a Internet o a la
+     red del aula (antes de cambiar su red para el examen):
+         wget URL_DEL_PROFESOR/chequeo2asir.sh
+  b) Repártelo desde el router al resto de máquinas. El router está en las
+     tres redes, así que las demás VMs llegan a él sin Internet. En el router:
+         bash chequeo2asir.sh --servir
+     y en cada una de las otras VMs (usa la IP del router de su red):
+         DHCP-MALAGA1 y DHCP-MALAGA2:  wget http://192.168.30.1:8000/chequeo2asir.sh
+         CLIENTE-MALAGA en vmbr1:      wget http://192.168.10.1:8000/chequeo2asir.sh
+         CLIENTE-MALAGA en vmbr2:      wget http://192.168.20.1:8000/chequeo2asir.sh
+     Después pulsa Ctrl+C en el router para dejar de servirlo.
+     (Necesita python3 en el router y que las IP internas del router ya
+     estén puestas. El cliente aún no tiene IP por DHCP al empezar: puede
+     ponerse una IP temporal, p. ej.  ip addr add 192.168.10.250/24 dev ens18 ,
+     y quitarla luego con  ip addr flush dev ens18 , o descargarlo cuando
+     ya funcione el relay.)
+  Si una VM tiene Internet directamente, basta con el paso a) en esa VM.
+
+  Otras opciones:
+  - Desde Windows 11 (PowerShell), solo si el PC llega a la VM por red:
+        scp chequeo2asir.sh usuario@IP_DE_LA_VM:
+  - Consola serie de Proxmox (xterm.js) o VirtualBox con Guest Additions:
+    permiten pegar texto. Se puede abrir  nano chequeo2asir.sh  y pegar el
+    contenido entero. La consola gráfica normal de Proxmox (noVNC) NO pega.
+
+2. CUÁNDO EJECUTARLO (alumnado)
+  a) Durante el examen, en CLIENTE-MALAGA, ejecútalo justo después de cada
+     prueba de concesión (el cliente solo recuerda sus últimas concesiones,
+     y el script va guardando lo que ve en cada ejecución):
+       - Con el cliente en vmbr1 (Área Deportiva).
+       - Con el cliente en vmbr2 (Área de Prensa) y la reserva PRENSA-MALAGA-01.
+       - Como cliente conocido sin reserva.
+       - Como cliente desconocido.
+       - Con DHCP-MALAGA1 parado, tras obtener IP de DHCP-MALAGA2.
+  b) Al terminar el examen, con DHCP-MALAGA1 de nuevo en marcha y los dos
+     servidores en estado normal, ejecútalo una vez en cada máquina:
+     DHCP-MALAGA1, DHCP-MALAGA2, ROUTER-MALAGA y CLIENTE-MALAGA.
+     No reinicies las máquinas antes: el script lee el registro de estados
+     del failover.
+
+3. CÓMO EJECUTARLO Y ENTREGAR
+  Como root (en Debian:  su -  ):
+      bash chequeo2asir.sh
+  Te pedirá tu nombre. Al final pulsa Intro: sale una pantalla de resumen
+  con los fallos, los aciertos por parte y un código de verificación.
+  Haz una captura en Windows 11 con Win+Mayús+S (de la ventana de Proxmox o
+  de VirtualBox) y entrégala. El informe completo queda en
+      /root/informe-chequeo2asir-<rol>-<hostname>-<fecha>.txt
+
+  Si al ejecutarlo aparece  $'\r': command not found , el archivo se ha
+  guardado con saltos de línea de Windows. Arréglalo con:
+      sed -i 's/\r$//' chequeo2asir.sh
+
+PARA EL PROFESOR
+  Comprobar que un informe no se ha editado a mano:
+      bash chequeo2asir.sh --verificar informe-chequeo2asir-....txt
+  El código se calcula con el texto del informe y una clave (variable SAL al
+  principio del script). Es un control disuasorio: quien lea el script con
+  calma podría recalcularlo. Si cambias SAL, usa la misma copia para verificar.
+  El script lee la configuración y los registros, pero no sustituye a revisar
+  las evidencias del alumno.
